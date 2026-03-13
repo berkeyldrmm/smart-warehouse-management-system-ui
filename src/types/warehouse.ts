@@ -10,7 +10,6 @@ export type Warehouse = {
   id: string
   name: string
   city: string
-  manager: string
 }
 
 export type ProductForm = Omit<Product, 'id'>

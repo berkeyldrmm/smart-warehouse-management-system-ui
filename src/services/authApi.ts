@@ -1,24 +1,32 @@
 import { type LoginPayload, type LoginResponse } from '../auth/authTypes'
-
-const MOCK_NETWORK_DELAY_MS = 450
+import { apiClient } from './apiClient'
 
 export const authApi = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, MOCK_NETWORK_DELAY_MS)
-    })
+    const userNameOrEmail = payload.email.trim()
+    const password = payload.password.trim()
 
-    if (!payload.email.trim() || !payload.password.trim()) {
-      throw new Error('Email ve sifre zorunludur.')
+    if (!userNameOrEmail || !password) {
+      throw new Error('Kullanici adi/email ve sifre zorunludur.')
     }
 
-    // TODO: Endpoint bilgisi geldikten sonra asagidaki mock donusu
-    // fetch/axios cagrisi ile degistir.
+    const response = await apiClient.post<{
+      userId: string
+      token: string
+    }>(
+      '/api/auth/login',
+      {
+        userNameOrEmail,
+        password,
+      },
+      false,
+    )
+
     return {
       user: {
-        id: `u-${Date.now()}`,
+        id: response.userId,
       },
-      token: `mock-token-${Date.now()}`,
+      token: response.token,
     }
   },
 }

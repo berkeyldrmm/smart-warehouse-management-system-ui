@@ -3,6 +3,7 @@ import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import EditIcon from '@mui/icons-material/Edit'
 import LogoutIcon from '@mui/icons-material/Logout'
+import Inventory2OutlinedIcon from '@mui/icons-material/Inventory2Outlined'
 import {
   Box,
   Button,
@@ -34,7 +35,7 @@ import {
   Typography,
   createTheme,
 } from '@mui/material'
-import { mockWarehouseApi } from '../services/mockWarehouseApi'
+import { warehouseApi } from '../services/warehouseApi'
 import {
   type PaginatedData,
   type Product,
@@ -55,7 +56,6 @@ const defaultProductForm: ProductForm = {
 const defaultWarehouseForm: WarehouseForm = {
   name: '',
   city: '',
-  manager: '',
 }
 
 const theme = createTheme({
@@ -164,9 +164,11 @@ const theme = createTheme({
 
 export function WarehousePage() {
   const { logout } = useAuth()
+  const companyName = 'Smart Warehouse'
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [existingProducts, setExistingProducts] = useState<Product[]>([])
   const [selectedExistingProductId, setSelectedExistingProductId] = useState('')
+  const [existingProductStockInput, setExistingProductStockInput] = useState('1')
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [productsPage, setProductsPage] = useState<PaginatedData<Product> | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
@@ -174,9 +176,33 @@ export function WarehousePage() {
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [productForStockRemoval, setProductForStockRemoval] = useState<Product | null>(null)
+  const [removeStockInput, setRemoveStockInput] = useState('')
   const [editingWarehouse, setEditingWarehouse] = useState<Warehouse | null>(null)
+  const [isAddWarehouseModalOpen, setIsAddWarehouseModalOpen] = useState(false)
+  const [addWarehouseForm, setAddWarehouseForm] = useState<WarehouseForm>(defaultWarehouseForm)
+  const [isCompanyProductsModalOpen, setIsCompanyProductsModalOpen] = useState(false)
+  const [companyProductsPage, setCompanyProductsPage] =
+    useState<PaginatedData<Product> | null>(null)
+  const [companyProductsPageNumber, setCompanyProductsPageNumber] = useState(1)
+  const [companyProductsPageSize, setCompanyProductsPageSize] = useState(5)
+  const [isLoadingCompanyProducts, setIsLoadingCompanyProducts] = useState(false)
+  const [companySearchInput, setCompanySearchInput] = useState('')
+  const [companyMinPriceInput, setCompanyMinPriceInput] = useState('')
+  const [companyMaxPriceInput, setCompanyMaxPriceInput] = useState('')
+  const [activeCompanySearchQuery, setActiveCompanySearchQuery] = useState('')
+  const [activeCompanyMinPrice, setActiveCompanyMinPrice] =
+    useState<number | undefined>(undefined)
+  const [activeCompanyMaxPrice, setActiveCompanyMaxPrice] =
+    useState<number | undefined>(undefined)
   const [warehouseForm, setWarehouseForm] = useState<WarehouseForm>(defaultWarehouseForm)
   const [newProductForm, setNewProductForm] = useState<ProductForm>(defaultProductForm)
+  const [searchInput, setSearchInput] = useState('')
+  const [minPriceInput, setMinPriceInput] = useState('')
+  const [maxPriceInput, setMaxPriceInput] = useState('')
+  const [activeSearchQuery, setActiveSearchQuery] = useState('')
+  const [activeMinPrice, setActiveMinPrice] = useState<number | undefined>(undefined)
+  const [activeMaxPrice, setActiveMaxPrice] = useState<number | undefined>(undefined)
 
   const selectedWarehouse = useMemo(
     () => warehouses.find((warehouse) => warehouse.id === selectedWarehouseId),
@@ -184,15 +210,28 @@ export function WarehousePage() {
   )
 
   const currentProducts = productsPage?.Datas ?? []
+  const currentCompanyProducts = companyProductsPage?.Datas ?? []
+
+  const normalizeSearchForFilter = (value: string) => {
+    const trimmed = value.trim()
+    if (trimmed.length === 0) {
+      return ''
+    }
+
+    return trimmed.length > 2 ? trimmed : ''
+  }
 
   const loadProducts = useCallback(
     async (warehouseId: string, requestedPageNumber: number, requestedPageSize: number) => {
       setIsLoadingProducts(true)
       try {
-        const response = await mockWarehouseApi.getWarehouseProducts({
+        const response = await warehouseApi.getWarehouseProducts({
           warehouseId,
           pageNumber: requestedPageNumber,
           pageSize: requestedPageSize,
+          searchQuery: activeSearchQuery,
+          minPrice: activeMinPrice,
+          maxPrice: activeMaxPrice,
         })
         const pageData = response.data
         setProductsPage(pageData)
@@ -203,14 +242,14 @@ export function WarehousePage() {
         setIsLoadingProducts(false)
       }
     },
-    [],
+    [activeMaxPrice, activeMinPrice, activeSearchQuery],
   )
 
   useEffect(() => {
     const init = async () => {
       const [allWarehouses, catalogProducts] = await Promise.all([
-        mockWarehouseApi.getWarehouses(),
-        mockWarehouseApi.getExistingProducts(),
+        warehouseApi.getWarehouses(),
+        warehouseApi.getExistingProducts(),
       ])
 
       setWarehouses(allWarehouses)
@@ -232,15 +271,64 @@ export function WarehousePage() {
     void loadProducts(selectedWarehouseId, pageNumber, pageSize)
   }, [selectedWarehouseId, pageNumber, pageSize, loadProducts])
 
+  useEffect(() => {
+    if (!isCompanyProductsModalOpen) {
+      return
+    }
+
+    const loadCompanyProducts = async () => {
+      setIsLoadingCompanyProducts(true)
+      try {
+        const response = await warehouseApi.getCompanyProducts({
+          pageNumber: companyProductsPageNumber,
+          pageSize: companyProductsPageSize,
+          searchQuery: activeCompanySearchQuery,
+          minPrice: activeCompanyMinPrice,
+          maxPrice: activeCompanyMaxPrice,
+        })
+        setCompanyProductsPage(response.data)
+      } finally {
+        setIsLoadingCompanyProducts(false)
+      }
+    }
+
+    void loadCompanyProducts()
+  }, [
+    activeCompanyMaxPrice,
+    activeCompanyMinPrice,
+    activeCompanySearchQuery,
+    companyProductsPageNumber,
+    companyProductsPageSize,
+    isCompanyProductsModalOpen,
+  ])
+
+  useEffect(() => {
+    setActiveSearchQuery(normalizeSearchForFilter(searchInput))
+    setActiveMinPrice(parseOptionalPrice(minPriceInput))
+    setActiveMaxPrice(parseOptionalPrice(maxPriceInput))
+    setPageNumber(1)
+    setSelectedProductIds([])
+  }, [searchInput, minPriceInput, maxPriceInput])
+
+  useEffect(() => {
+    setActiveCompanySearchQuery(normalizeSearchForFilter(companySearchInput))
+    setActiveCompanyMinPrice(parseOptionalPrice(companyMinPriceInput))
+    setActiveCompanyMaxPrice(parseOptionalPrice(companyMaxPriceInput))
+    setCompanyProductsPageNumber(1)
+  }, [companySearchInput, companyMinPriceInput, companyMaxPriceInput])
+
   const refreshWithPageFix = async (requestedPageNumber = pageNumber) => {
     if (!selectedWarehouseId) {
       return
     }
 
-    const response = await mockWarehouseApi.getWarehouseProducts({
+    const response = await warehouseApi.getWarehouseProducts({
       warehouseId: selectedWarehouseId,
       pageNumber: requestedPageNumber,
       pageSize,
+      searchQuery: activeSearchQuery,
+      minPrice: activeMinPrice,
+      maxPrice: activeMaxPrice,
     })
     const pageData = response.data
 
@@ -271,6 +359,37 @@ export function WarehousePage() {
     setEditingProduct(null)
   }
 
+  const parseOptionalPrice = (value: string): number | undefined => {
+    const normalized = value.trim().replace(',', '.')
+    if (!normalized) {
+      return undefined
+    }
+
+    const numeric = Number(normalized)
+    return Number.isNaN(numeric) ? undefined : numeric
+  }
+
+  const handleClearFilters = () => {
+    setSearchInput('')
+    setMinPriceInput('')
+    setMaxPriceInput('')
+    setActiveSearchQuery('')
+    setActiveMinPrice(undefined)
+    setActiveMaxPrice(undefined)
+    setPageNumber(1)
+    setSelectedProductIds([])
+  }
+
+  const handleClearCompanyFilters = () => {
+    setCompanySearchInput('')
+    setCompanyMinPriceInput('')
+    setCompanyMaxPriceInput('')
+    setActiveCompanySearchQuery('')
+    setActiveCompanyMinPrice(undefined)
+    setActiveCompanyMaxPrice(undefined)
+    setCompanyProductsPageNumber(1)
+  }
+
   const openWarehouseModal = () => {
     if (!selectedWarehouse) {
       return
@@ -280,12 +399,18 @@ export function WarehousePage() {
     setWarehouseForm({
       name: selectedWarehouse.name,
       city: selectedWarehouse.city,
-      manager: selectedWarehouse.manager,
     })
   }
 
   const handleWarehouseFormChange = (field: keyof WarehouseForm, value: string) => {
     setWarehouseForm((prev) => ({
+      ...prev,
+      [field]: value,
+    }))
+  }
+
+  const handleAddWarehouseFormChange = (field: keyof WarehouseForm, value: string) => {
+    setAddWarehouseForm((prev) => ({
       ...prev,
       [field]: value,
     }))
@@ -300,10 +425,9 @@ export function WarehousePage() {
       ...editingWarehouse,
       name: warehouseForm.name.trim() || editingWarehouse.name,
       city: warehouseForm.city.trim() || editingWarehouse.city,
-      manager: warehouseForm.manager.trim() || editingWarehouse.manager,
     }
 
-    await mockWarehouseApi.updateWarehouse(updatedWarehouse)
+    await warehouseApi.updateWarehouse(updatedWarehouse)
 
     setWarehouses((prev) =>
       prev.map((warehouse) =>
@@ -313,17 +437,49 @@ export function WarehousePage() {
     setEditingWarehouse(null)
   }
 
+  const openAddWarehouseModal = () => {
+    setAddWarehouseForm(defaultWarehouseForm)
+    setIsAddWarehouseModalOpen(true)
+  }
+
+  const handleCreateWarehouse = async () => {
+    const name = addWarehouseForm.name.trim()
+    const city = addWarehouseForm.city.trim()
+
+    if (!name || !city) {
+      return
+    }
+
+    const createdWarehouse = await warehouseApi.addWarehouse({
+      name,
+      city,
+    })
+
+    setWarehouses((prev) => [...prev, createdWarehouse])
+    setSelectedWarehouseId(createdWarehouse.id)
+    setPageNumber(1)
+    setSelectedProductIds([])
+    setIsAddWarehouseModalOpen(false)
+  }
+
   const handleAddExistingProduct = async () => {
     if (!selectedWarehouseId || !selectedExistingProductId) {
       return
     }
 
-    await mockWarehouseApi.addExistingProductToWarehouse(
+    const requestedStock = Number(existingProductStockInput)
+    if (!Number.isFinite(requestedStock) || requestedStock < 1) {
+      return
+    }
+
+    await warehouseApi.addExistingProductToWarehouse(
       selectedWarehouseId,
       selectedExistingProductId,
+      requestedStock,
     )
 
     setSelectedExistingProductId('')
+    setExistingProductStockInput('1')
 
     const nextTotal = (productsPage?.TotalDatas ?? 0) + 1
     const nextLastPage = Math.max(1, Math.ceil(nextTotal / pageSize))
@@ -359,8 +515,42 @@ export function WarehousePage() {
       return
     }
 
-    await mockWarehouseApi.deleteWarehouseProducts(selectedWarehouseId, selectedProductIds)
+    await warehouseApi.deleteWarehouseProducts(selectedWarehouseId, selectedProductIds)
     setSelectedProductIds([])
+    await refreshWithPageFix()
+  }
+
+  const openRemoveStockModal = (product: Product) => {
+    setProductForStockRemoval(product)
+    setRemoveStockInput('')
+  }
+
+  const closeRemoveStockModal = () => {
+    setProductForStockRemoval(null)
+    setRemoveStockInput('')
+  }
+
+  const handleRemoveProductStock = async (removeAll: boolean) => {
+    if (!selectedWarehouseId || !productForStockRemoval) {
+      return
+    }
+
+    const quantityToRemove = removeAll
+      ? productForStockRemoval.stock
+      : Number(removeStockInput)
+
+    if (!Number.isFinite(quantityToRemove) || quantityToRemove < 1) {
+      return
+    }
+
+    await warehouseApi.reduceWarehouseProductStock(
+      selectedWarehouseId,
+      productForStockRemoval.id,
+      quantityToRemove,
+    )
+
+    setSelectedProductIds((prev) => prev.filter((id) => id !== productForStockRemoval.id))
+    closeRemoveStockModal()
     await refreshWithPageFix()
   }
 
@@ -389,7 +579,7 @@ export function WarehousePage() {
       return
     }
 
-    await mockWarehouseApi.updateWarehouseProduct(selectedWarehouseId, editingProduct)
+    await warehouseApi.updateWarehouseProduct(selectedWarehouseId, editingProduct)
     setEditingProduct(null)
     await refreshWithPageFix()
   }
@@ -400,14 +590,14 @@ export function WarehousePage() {
     }
 
     const deletingProductId = editingProduct.id
-    await mockWarehouseApi.deleteWarehouseProduct(selectedWarehouseId, deletingProductId)
+    await warehouseApi.deleteWarehouseProduct(selectedWarehouseId, deletingProductId)
     setEditingProduct(null)
     setSelectedProductIds((prev) => prev.filter((id) => id !== deletingProductId))
     await refreshWithPageFix()
   }
 
   const handleNewProductChange = (field: keyof ProductForm, value: string) => {
-    if (field === 'stock' || field === 'price') {
+    if (field === 'price') {
       const numericValue = Number(value)
       setNewProductForm((prev) => ({
         ...prev,
@@ -427,10 +617,10 @@ export function WarehousePage() {
       return
     }
 
-    await mockWarehouseApi.addWarehouseProduct(selectedWarehouseId, {
+    await warehouseApi.addWarehouseProduct(selectedWarehouseId, {
       name: newProductForm.name.trim(),
       category: newProductForm.category.trim() || 'Genel',
-      stock: newProductForm.stock,
+      stock: 1,
       price: newProductForm.price,
     })
 
@@ -480,6 +670,9 @@ export function WarehousePage() {
                   <Typography variant="h5" fontWeight={700}>
                     Depo Yonetim Paneli
                   </Typography>
+                  <Typography variant="body2" color="text.secondary" fontWeight={500}>
+                    Sirket: {companyName}
+                  </Typography>
                 </Stack>
                 <Button variant="text" color="inherit" startIcon={<LogoutIcon />} onClick={logout}>
                   Cikis Yap
@@ -521,15 +714,25 @@ export function WarehousePage() {
                   </Stack>
                 </Grid>
                 <Grid size={{ xs: 12, md: 2 }}>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    startIcon={<EditIcon />}
-                    disabled={!selectedWarehouse}
-                    onClick={openWarehouseModal}
-                  >
-                    Depo Bilgilerini Guncelle
-                  </Button>
+                  <Stack spacing={1}>
+                    <Button
+                      fullWidth
+                      variant="contained"
+                      startIcon={<AddCircleOutlineIcon />}
+                      onClick={openAddWarehouseModal}
+                    >
+                      Yeni Depo
+                    </Button>
+                    <Button
+                      fullWidth
+                      variant="outlined"
+                      startIcon={<EditIcon />}
+                      disabled={!selectedWarehouse}
+                      onClick={openWarehouseModal}
+                    >
+                      Depo Bilgilerini Guncelle
+                    </Button>
+                  </Stack>
                 </Grid>
               </Grid>
             </Stack>
@@ -563,6 +766,46 @@ export function WarehousePage() {
                   </Button>
                 </Stack>
 
+                <Grid container spacing={1} sx={{ mb: 1.5 }}>
+                  <Grid size={{ xs: 12, md: 5 }}>
+                    <TextField
+                      fullWidth
+                      label="Urun Ara"
+                      placeholder="Urun adi veya kategori"
+                      value={searchInput}
+                      onChange={(event) => setSearchInput(event.target.value)}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, md: 2 }}>
+                    <TextField
+                      fullWidth
+                      label="Min Fiyat"
+                      type="number"
+                      value={minPriceInput}
+                      onChange={(event) => setMinPriceInput(event.target.value)}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 6, md: 2 }}>
+                    <TextField
+                      fullWidth
+                      label="Max Fiyat"
+                      type="number"
+                      value={maxPriceInput}
+                      onChange={(event) => setMaxPriceInput(event.target.value)}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 3 }}>
+                    <Button
+                      fullWidth
+                      variant="text"
+                      onClick={handleClearFilters}
+                      sx={{ height: '100%' }}
+                    >
+                      Temizle
+                    </Button>
+                  </Grid>
+                </Grid>
+
                 <Box sx={{ overflowX: 'auto' }}>
                   <Table size="small" sx={{ borderRadius: 2, overflow: 'hidden' }}>
                     <TableHead>
@@ -578,12 +821,13 @@ export function WarehousePage() {
                         <TableCell>Kategori</TableCell>
                         <TableCell align="right">Stok</TableCell>
                         <TableCell align="right">Birim Fiyat (TL)</TableCell>
+                        <TableCell align="right">Islem</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
                       {isLoadingProducts ? (
                         <TableRow>
-                          <TableCell colSpan={5} align="center" sx={{ py: 2 }}>
+                          <TableCell colSpan={6} align="center" sx={{ py: 2 }}>
                             <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
                               <CircularProgress size={20} />
                               <Typography variant="body2">Urunler yukleniyor...</Typography>
@@ -611,13 +855,22 @@ export function WarehousePage() {
                             <TableCell>{product.category}</TableCell>
                             <TableCell align="right">{product.stock}</TableCell>
                             <TableCell align="right">{product.price.toLocaleString('tr-TR')}</TableCell>
+                            <TableCell align="right">
+                              <Button
+                                color="error"
+                                variant="text"
+                                onClick={() => openRemoveStockModal(product)}
+                              >
+                                Stok Dus
+                              </Button>
+                            </TableCell>
                           </TableRow>
                         ))
                       )}
 
                       {!isLoadingProducts && currentProducts.length === 0 && (
                         <TableRow>
-                          <TableCell colSpan={5} align="center">
+                          <TableCell colSpan={6} align="center">
                             Bu depoda urun bulunmuyor.
                           </TableCell>
                         </TableRow>
@@ -660,11 +913,24 @@ export function WarehousePage() {
               >
                 <Stack spacing={1.5}>
                   <Typography variant="h6" fontWeight={700}>
-                    Ekleme Islemleri
+                    Sirket Urun Yonetimi
                   </Typography>
 
+                  <Button
+                    fullWidth
+                    variant="outlined"
+                    startIcon={<Inventory2OutlinedIcon />}
+                    onClick={() => {
+                      setCompanyProductsPageNumber(1)
+                      handleClearCompanyFilters()
+                      setIsCompanyProductsModalOpen(true)
+                    }}
+                  >
+                    Tum Sirket Urunlerini Gor
+                  </Button>
+
                   <Typography variant="subtitle2" fontWeight={700}>
-                    Yeni Urun Ekle
+                    Sirket Envanterine Urun Ekle
                   </Typography>
                   <Grid container spacing={1.25}>
                     <Grid size={{ xs: 12 }}>
@@ -676,23 +942,6 @@ export function WarehousePage() {
                       />
                     </Grid>
                     <Grid size={{ xs: 12 }}>
-                      <TextField
-                        label="Kategori"
-                        fullWidth
-                        value={newProductForm.category}
-                        onChange={(event) => handleNewProductChange('category', event.target.value)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, md: 6 }}>
-                      <TextField
-                        label="Stok"
-                        type="number"
-                        fullWidth
-                        value={newProductForm.stock}
-                        onChange={(event) => handleNewProductChange('stock', event.target.value)}
-                      />
-                    </Grid>
-                    <Grid size={{ xs: 12, md: 6 }}>
                       <TextField
                         label="Fiyat"
                         type="number"
@@ -710,7 +959,7 @@ export function WarehousePage() {
                           void handleAddProduct()
                         }}
                       >
-                        Yeni Urun Ekle
+                        Envantere Ekle
                       </Button>
                     </Grid>
                   </Grid>
@@ -718,14 +967,14 @@ export function WarehousePage() {
                   <Divider />
 
                   <Typography variant="subtitle2" fontWeight={700}>
-                    Ürünü Depoya Ekle
+                    Sirket Urunlerinden Depoya Ekle
                   </Typography>
                   <FormControl fullWidth>
-                    <InputLabel id="existing-product-select-label">Ürünler</InputLabel>
+                    <InputLabel id="existing-product-select-label">Sirket Urunleri</InputLabel>
                     <Select
                       labelId="existing-product-select-label"
                       value={selectedExistingProductId}
-                      label="Ürünler"
+                      label="Sirket Urunleri"
                       onChange={(event) => setSelectedExistingProductId(event.target.value)}
                     >
                       {existingProducts.map((product) => (
@@ -735,22 +984,84 @@ export function WarehousePage() {
                       ))}
                     </Select>
                   </FormControl>
+                  <TextField
+                    fullWidth
+                    label="Eklenecek Stok"
+                    type="number"
+                    value={existingProductStockInput}
+                    onChange={(event) => setExistingProductStockInput(event.target.value)}
+                    inputProps={{ min: 1 }}
+                  />
                   <Button
                     fullWidth
                     variant="outlined"
                     startIcon={<AddCircleOutlineIcon />}
-                    disabled={!selectedExistingProductId || isLoadingProducts}
+                    disabled={
+                      !selectedExistingProductId ||
+                      isLoadingProducts ||
+                      Number(existingProductStockInput) < 1
+                    }
                     onClick={() => {
                       void handleAddExistingProduct()
                     }}
                   >
                     Secili Urunu Depoya Ekle
                   </Button>
+
                 </Stack>
               </Paper>
             </Grid>
           </Grid>
         </Stack>
+
+        <Dialog
+          open={Boolean(productForStockRemoval)}
+          onClose={closeRemoveStockModal}
+          fullWidth
+          maxWidth="xs"
+        >
+          <DialogTitle>Depodan Urun Kaldir</DialogTitle>
+          <DialogContent>
+            <Stack spacing={1.5} sx={{ mt: 0.75 }}>
+              <Typography variant="body2" color="text.secondary">
+                <strong>{productForStockRemoval?.name}</strong> - Mevcut stok: {productForStockRemoval?.stock ?? 0}
+              </Typography>
+              <TextField
+                fullWidth
+                type="number"
+                label="Kaldirilacak Adet"
+                value={removeStockInput}
+                onChange={(event) => setRemoveStockInput(event.target.value)}
+                inputProps={{ min: 1, max: productForStockRemoval?.stock ?? 1 }}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2, justifyContent: 'space-between' }}>
+            <Button onClick={closeRemoveStockModal}>Iptal</Button>
+            <Stack direction="row" spacing={1}>
+              <Button
+                color="error"
+                variant="outlined"
+                disabled={!productForStockRemoval || isLoadingProducts}
+                onClick={() => {
+                  void handleRemoveProductStock(true)
+                }}
+              >
+                Tamamini Kaldir
+              </Button>
+              <Button
+                color="error"
+                variant="contained"
+                disabled={!productForStockRemoval || isLoadingProducts || Number(removeStockInput) < 1}
+                onClick={() => {
+                  void handleRemoveProductStock(false)
+                }}
+              >
+                Girilen Adedi Kaldir
+              </Button>
+            </Stack>
+          </DialogActions>
+        </Dialog>
 
         <Dialog
           open={Boolean(editingProduct)}
@@ -818,6 +1129,42 @@ export function WarehousePage() {
         </Dialog>
 
         <Dialog
+          open={isAddWarehouseModalOpen}
+          onClose={() => setIsAddWarehouseModalOpen(false)}
+          fullWidth
+          maxWidth="sm"
+        >
+          <DialogTitle>Yeni Depo Ekle</DialogTitle>
+          <DialogContent>
+            <Stack spacing={1.5} sx={{ mt: 1 }}>
+              <TextField
+                label="Depo Adi"
+                value={addWarehouseForm.name}
+                onChange={(event) => handleAddWarehouseFormChange('name', event.target.value)}
+                fullWidth
+              />
+              <TextField
+                label="Sehir"
+                value={addWarehouseForm.city}
+                onChange={(event) => handleAddWarehouseFormChange('city', event.target.value)}
+                fullWidth
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setIsAddWarehouseModalOpen(false)}>Iptal</Button>
+            <Button
+              variant="contained"
+              onClick={() => {
+                void handleCreateWarehouse()
+              }}
+            >
+              Ekle
+            </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Dialog
           open={Boolean(editingWarehouse)}
           onClose={() => setEditingWarehouse(null)}
           fullWidth
@@ -838,12 +1185,6 @@ export function WarehousePage() {
                 onChange={(event) => handleWarehouseFormChange('city', event.target.value)}
                 fullWidth
               />
-              <TextField
-                label="Sorumlu"
-                value={warehouseForm.manager}
-                onChange={(event) => handleWarehouseFormChange('manager', event.target.value)}
-                fullWidth
-              />
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -851,6 +1192,112 @@ export function WarehousePage() {
             <Button variant="contained" onClick={() => void handleSaveWarehouse()}>
               Kaydet
             </Button>
+          </DialogActions>
+        </Dialog>
+
+        <Dialog
+          open={isCompanyProductsModalOpen}
+          onClose={() => setIsCompanyProductsModalOpen(false)}
+          fullWidth
+          maxWidth="md"
+        >
+          <DialogTitle>Sirket Urunleri</DialogTitle>
+          <DialogContent>
+            <Grid container spacing={1} sx={{ mt: 0.5, mb: 1.25 }}>
+              <Grid size={{ xs: 12, md: 5 }}>
+                <TextField
+                  fullWidth
+                  label="Urun Ara"
+                  placeholder="Urun adi veya kategori"
+                  value={companySearchInput}
+                  onChange={(event) => setCompanySearchInput(event.target.value)}
+                />
+              </Grid>
+              <Grid size={{ xs: 6, md: 2.5 }}>
+                <TextField
+                  fullWidth
+                  label="Min Fiyat"
+                  type="number"
+                  value={companyMinPriceInput}
+                  onChange={(event) => setCompanyMinPriceInput(event.target.value)}
+                />
+              </Grid>
+              <Grid size={{ xs: 6, md: 2.5 }}>
+                <TextField
+                  fullWidth
+                  label="Max Fiyat"
+                  type="number"
+                  value={companyMaxPriceInput}
+                  onChange={(event) => setCompanyMaxPriceInput(event.target.value)}
+                />
+              </Grid>
+              <Grid size={{ xs: 12, md: 2 }}>
+                <Button fullWidth variant="text" onClick={handleClearCompanyFilters} sx={{ height: '100%' }}>
+                  Temizle
+                </Button>
+              </Grid>
+            </Grid>
+
+            <Box sx={{ mt: 1, overflowX: 'auto' }}>
+              <Table size="small" sx={{ borderRadius: 2, overflow: 'hidden' }}>
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Urun Adi</TableCell>
+                    <TableCell>Kategori</TableCell>
+                    <TableCell align="right">Stok</TableCell>
+                    <TableCell align="right">Birim Fiyat (TL)</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {isLoadingCompanyProducts ? (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center" sx={{ py: 2 }}>
+                        <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
+                          <CircularProgress size={20} />
+                          <Typography variant="body2">Sirket urunleri yukleniyor...</Typography>
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    currentCompanyProducts.map((product) => (
+                      <TableRow key={product.id} hover>
+                        <TableCell>{product.name}</TableCell>
+                        <TableCell>{product.category}</TableCell>
+                        <TableCell align="right">{product.stock}</TableCell>
+                        <TableCell align="right">{product.price.toLocaleString('tr-TR')}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+
+                  {!isLoadingCompanyProducts && currentCompanyProducts.length === 0 && (
+                    <TableRow>
+                      <TableCell colSpan={4} align="center">
+                        Kayit bulunamadi.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </Box>
+
+            <TablePagination
+              component="div"
+              count={companyProductsPage?.TotalDatas ?? 0}
+              page={Math.max((companyProductsPage?.PageNumber ?? 1) - 1, 0)}
+              rowsPerPage={companyProductsPage?.PageSize ?? companyProductsPageSize}
+              rowsPerPageOptions={[5, 10, 20]}
+              onPageChange={(_, nextPage) => {
+                setCompanyProductsPageNumber(nextPage + 1)
+              }}
+              onRowsPerPageChange={(event) => {
+                setCompanyProductsPageSize(Number(event.target.value))
+                setCompanyProductsPageNumber(1)
+              }}
+              sx={{ '.MuiTablePagination-toolbar': { minHeight: 44 }, px: 0 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setIsCompanyProductsModalOpen(false)}>Kapat</Button>
           </DialogActions>
         </Dialog>
       </Container>

@@ -138,8 +138,8 @@ export const LoginPage = () => {
               {errorMessage ? <Alert severity="error">{errorMessage}</Alert> : null}
 
               <TextField
-                label="Email"
-                type="email"
+                label="Email or Username"
+                type="text"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
