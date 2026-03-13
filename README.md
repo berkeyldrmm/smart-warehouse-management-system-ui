@@ -6,15 +6,13 @@ Bu proje React + TypeScript + Vite + Material UI ile gelistirilmistir.
 
 ## Ozellikler
 
-- Email ve sifre ile giris (Context API tabanli auth altyapisi)
-- User girisi sonrasi depo paneline yonlendirme
+- Email ve sifre ile giris
 - Depo secimi ve depo bilgisi guncelleme modal'i
-- Urun listeleme (pagination destekli)
+- Urun listeleme (server-side pagination ile)
 - Urun duzenleme ve silme (modal uzerinden)
 - Toplu urun kaldirma
 - Yeni urun ekleme
-- Katalogdan var olan urunu depoya ekleme
-- Mock servis katmani (endpoint'ler paylasildiginda gercek API'ye gecmeye hazir)
+- Depoya ürün ekleme
 
 ## Teknoloji
 
@@ -27,8 +25,8 @@ Bu proje React + TypeScript + Vite + Material UI ile gelistirilmistir.
 
 ```text
 src/
-  auth/            # Auth context ve route guard
-  pages/           # Login ve Warehouse ekranlari
-  services/        # Mock API servisleri
-  types/           # TypeScript tipleri
+  auth/
+  pages/
+  services/
+  types/
 ```
