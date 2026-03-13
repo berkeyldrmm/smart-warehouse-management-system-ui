@@ -771,7 +771,7 @@ export function WarehousePage() {
                     <TextField
                       fullWidth
                       label="Urun Ara"
-                      placeholder="Urun adi veya kategori"
+                      placeholder="Urun adi veya aciklama"
                       value={searchInput}
                       onChange={(event) => setSearchInput(event.target.value)}
                     />
@@ -818,7 +818,7 @@ export function WarehousePage() {
                           />
                         </TableCell>
                         <TableCell>Urun Adi</TableCell>
-                        <TableCell>Kategori</TableCell>
+                        <TableCell>Aciklama</TableCell>
                         <TableCell align="right">Stok</TableCell>
                         <TableCell align="right">Birim Fiyat (TL)</TableCell>
                         <TableCell align="right">Islem</TableCell>
@@ -1078,7 +1078,7 @@ export function WarehousePage() {
                 onChange={(event) => handleModalChange('name', event.target.value)}
               />
               <TextField
-                label="Kategori"
+                label="Aciklama"
                 value={editingProduct?.category ?? ''}
                 onChange={(event) => handleModalChange('category', event.target.value)}
               />
@@ -1208,7 +1208,7 @@ export function WarehousePage() {
                 <TextField
                   fullWidth
                   label="Urun Ara"
-                  placeholder="Urun adi veya kategori"
+                  placeholder="Urun adi veya aciklama"
                   value={companySearchInput}
                   onChange={(event) => setCompanySearchInput(event.target.value)}
                 />
@@ -1243,7 +1243,7 @@ export function WarehousePage() {
                 <TableHead>
                   <TableRow>
                     <TableCell>Urun Adi</TableCell>
-                    <TableCell>Kategori</TableCell>
+                    <TableCell>Aciklama</TableCell>
                     <TableCell align="right">Stok</TableCell>
                     <TableCell align="right">Birim Fiyat (TL)</TableCell>
                   </TableRow>
