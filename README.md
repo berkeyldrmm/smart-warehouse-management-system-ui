@@ -1,3 +1,6 @@
+<img width="1907" height="891" alt="image" src="https://github.com/user-attachments/assets/77f782cd-4b00-4938-8476-2136839fba15" />
+
+
 # Smart Warehouse Management System UI
 
 Modern depo yonetim arayuzu.
