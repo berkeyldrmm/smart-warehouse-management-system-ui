@@ -22,6 +22,16 @@ type WarehouseDto = {
   city?: string
 }
 
+type WarehouseProductsPagedDto = {
+  datas?: unknown[]
+  pageSize?: number
+  pageNumber?: number
+  totalDatas?: number
+  totalPage?: number
+  isFirstPage?: boolean
+  isLastPage?: boolean
+}
+
 const paginate = <T,>(items: T[], pageNumber: number, pageSize: number): PaginatedData<T> => {
   const safePageSize = pageSize > 0 ? pageSize : 5
   const totalDatas = items.length
@@ -81,28 +91,6 @@ const mapProduct = (raw: unknown): Product => {
     stock: parseNumber(dto.stock ?? dto.quantity, 0),
     price: parseNumber(dto.price, 0),
   }
-}
-
-const extractArray = (value: unknown): unknown[] => {
-  if (Array.isArray(value)) {
-    return value
-  }
-
-  if (!value || typeof value !== 'object') {
-    return []
-  }
-
-  const obj = value as Record<string, unknown>
-  const keys = ['datas', 'data', 'items', 'products', 'warehouseProducts', 'productStocks', 'list']
-
-  for (const key of keys) {
-    const nextValue = obj[key]
-    if (Array.isArray(nextValue)) {
-      return nextValue
-    }
-  }
-
-  return []
 }
 
 const filterProducts = (
@@ -202,8 +190,10 @@ export const warehouseApi = {
     minPrice?: number
     maxPrice?: number
   }): Promise<ApiResponse<PaginatedData<Product>>> {
-    const detail = await apiClient.get<unknown>(`/api/warehouse/${params.warehouseId}`)
-    const warehouseProducts = extractArray(detail).map(mapProduct).filter((product) => product.id)
+    const detail = await apiClient.get<WarehouseProductsPagedDto>(
+      `/api/product/user/warehouse/${params.warehouseId}?PageNumber=${params.pageNumber}&PageSize=${params.pageSize}`,
+    )
+    const warehouseProducts = (detail.datas ?? []).map(mapProduct).filter((product) => product.id)
 
     const filtered = filterProducts(
       warehouseProducts,
@@ -212,8 +202,22 @@ export const warehouseApi = {
       params.maxPrice,
     )
 
+    const currentPageSize = detail.pageSize ?? params.pageSize
+    const currentPageNumber = detail.pageNumber ?? params.pageNumber
+    const currentTotalDatas = detail.totalDatas ?? filtered.length
+    const currentTotalPage =
+      detail.totalPage ?? Math.max(1, Math.ceil(currentTotalDatas / Math.max(currentPageSize, 1)))
+
     return {
-      data: paginate(filtered, params.pageNumber, params.pageSize),
+      data: {
+        Datas: filtered,
+        PageSize: currentPageSize,
+        PageNumber: currentPageNumber,
+        TotalDatas: currentTotalDatas,
+        TotalPage: currentTotalPage,
+        IsFirstPage: detail.isFirstPage ?? currentPageNumber === 1,
+        IsLastPage: detail.isLastPage ?? currentPageNumber >= currentTotalPage,
+      },
     }
   },
 
@@ -288,8 +292,10 @@ export const warehouseApi = {
       throw new Error('Urun guncellenemedi.')
     }
 
-    const detail = await apiClient.get<unknown>(`/api/warehouse/${warehouseId}`)
-    const current = extractArray(detail).map(mapProduct).find((product) => product.id === payload.id)
+    const detail = await apiClient.get<WarehouseProductsPagedDto>(
+      `/api/product/user/warehouse/${warehouseId}?PageNumber=1&PageSize=1000`,
+    )
+    const current = (detail.datas ?? []).map(mapProduct).find((product) => product.id === payload.id)
     if (!current) {
       return payload
     }

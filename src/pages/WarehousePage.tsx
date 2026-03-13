@@ -164,7 +164,7 @@ const theme = createTheme({
 
 export function WarehousePage() {
   const { logout } = useAuth()
-  const companyName = 'Smart Warehouse'
+  const companyName = 'Akilli Depo'
   const [warehouses, setWarehouses] = useState<Warehouse[]>([])
   const [existingProducts, setExistingProducts] = useState<Product[]>([])
   const [selectedExistingProductId, setSelectedExistingProductId] = useState('')
@@ -172,7 +172,7 @@ export function WarehousePage() {
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('')
   const [productsPage, setProductsPage] = useState<PaginatedData<Product> | null>(null)
   const [pageNumber, setPageNumber] = useState(1)
-  const [pageSize, setPageSize] = useState(5)
+  const [pageSize, setPageSize] = useState(25)
   const [isLoadingProducts, setIsLoadingProducts] = useState(false)
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([])
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
@@ -185,7 +185,7 @@ export function WarehousePage() {
   const [companyProductsPage, setCompanyProductsPage] =
     useState<PaginatedData<Product> | null>(null)
   const [companyProductsPageNumber, setCompanyProductsPageNumber] = useState(1)
-  const [companyProductsPageSize, setCompanyProductsPageSize] = useState(5)
+  const [companyProductsPageSize, setCompanyProductsPageSize] = useState(25)
   const [isLoadingCompanyProducts, setIsLoadingCompanyProducts] = useState(false)
   const [companySearchInput, setCompanySearchInput] = useState('')
   const [companyMinPriceInput, setCompanyMinPriceInput] = useState('')
@@ -884,7 +884,7 @@ export function WarehousePage() {
                   count={productsPage?.TotalDatas ?? 0}
                   page={Math.max((productsPage?.PageNumber ?? 1) - 1, 0)}
                   rowsPerPage={productsPage?.PageSize ?? pageSize}
-                  rowsPerPageOptions={[5, 10, 20]}
+                  rowsPerPageOptions={[10, 25, 50]}
                   onPageChange={(_, nextPage) => {
                     setSelectedProductIds([])
                     setPageNumber(nextPage + 1)
@@ -1285,7 +1285,7 @@ export function WarehousePage() {
               count={companyProductsPage?.TotalDatas ?? 0}
               page={Math.max((companyProductsPage?.PageNumber ?? 1) - 1, 0)}
               rowsPerPage={companyProductsPage?.PageSize ?? companyProductsPageSize}
-              rowsPerPageOptions={[5, 10, 20]}
+              rowsPerPageOptions={[10, 25, 50]}
               onPageChange={(_, nextPage) => {
                 setCompanyProductsPageNumber(nextPage + 1)
               }}
